@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STL Trip — Jun 3–8, 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --border: #2a2a2a;
+    --accent: #c8f135; --accent-dim: #8faa25;
+    --text: #e8e8e8; --muted: #666;
+    --ok: #5bf5a0; --ok-bg: #071910;
+    --info: #5bc4f5; --info-bg: #071319;
+    --warn: #f5a623; --warn-bg: #1f1608;
+    --pink: #f55b9e;
+    --timeline-line: #2a2a2a;
+    --dot: #444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; padding-bottom: 60px; }
+
+  /* ── HEADER ── */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 18px 0; position: sticky; top: 0; z-index: 100; }
+  header h1 { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; color: var(--accent); }
+  header .sub { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px; }
+
+  /* ── TABS ── */
+  .tabs { display: flex; overflow-x: auto; margin-top: 12px; gap: 2px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; padding: 7px 13px 9px; font-family: 'DM Mono', monospace; font-size: 0.65rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; background: none; border-top: none; border-left: none; border-right: none; outline: none; line-height: 1.2; text-align: center; transition: all 0.15s; white-space: nowrap; }
+  .tab .dn { display: block; font-size: 0.58rem; }
+  .tab .dd { display: block; font-size: 0.88rem; font-family: 'Syne', sans-serif; font-weight: 800; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab.done { color: var(--ok); opacity: 0.8; }
+  .tab.done:not(.active) { border-bottom-color: rgba(91,245,160,0.3); }
+  .tab.done.active { color: var(--ok); border-bottom-color: var(--ok); opacity: 1; }
+  .tab.today { color: var(--accent); }
+  .tab.today:not(.active) { border-bottom-color: rgba(200,241,53,0.3); }
+  .tab.today.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── PAGES ── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── SECTION ── */
+  .section { max-width: 680px; margin: 0 auto; padding: 18px 14px 0; }
+  .section-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+
+  /* ── DAY HEADER (record days with stats) ── */
+  .day-header { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .day-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; color: var(--text); }
+  .day-sub { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 2px; margin-bottom: 10px; }
+  .day-stats { display: flex; overflow-x: auto; scrollbar-width: none; gap: 0; }
+  .day-stats::-webkit-scrollbar { display: none; }
+  .ds { flex: 0 0 auto; padding-right: 16px; margin-right: 16px; border-right: 1px solid var(--border); }
+  .ds:last-child { border-right: none; }
+  .ds-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.95rem; color: var(--accent); line-height: 1; }
+  .ds-lbl { font-size: 0.52rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+
+  /* ── PLAN HEADER (upcoming / special tabs) ── */
+  .plan-header { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .plan-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.35rem; letter-spacing: -0.02em; color: var(--text); margin-bottom: 4px; }
+  .plan-subtitle { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  /* ── MAPS ── */
+  .map-wrap { border-radius: 4px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 14px; }
+  .map-label { background: var(--surface); border-bottom: 1px solid var(--border); padding: 7px 12px; font-size: 0.62rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .map-label span { color: var(--text); font-weight: 500; }
+  .leaflet-map { height: 280px; width: 100%; }
+
+  /* ── ACTIVITY STATS BAR ── */
+  .stats-bar { background: var(--surface); border-top: 1px solid var(--border); display: flex; overflow-x: auto; scrollbar-width: none; }
+  .stats-bar::-webkit-scrollbar { display: none; }
+  .asg { display: flex; flex-direction: column; padding: 8px 12px; border-right: 1px solid var(--border); flex: 0 0 auto; min-width: 76px; }
+  .asg:last-child { border-right: none; }
+  .asg-time { font-size: 0.56rem; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 3px; }
+  .cdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; }
+  .asg-dist { font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 700; color: var(--text); }
+  .asg-meta { font-size: 0.58rem; color: var(--muted); margin-top: 1px; }
+
+  /* ── LOCATION CARDS ── */
+  .loc-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 4px; }
+  .loc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; }
+  .loc-icon { font-size: 1.1rem; flex-shrink: 0; width: 24px; text-align: center; }
+  .loc-info { flex: 1; }
+  .loc-name { font-size: 0.8rem; font-weight: 500; color: var(--text); line-height: 1.2; }
+  .loc-detail { font-size: 0.62rem; color: var(--muted); margin-top: 2px; }
+  .loc-time { font-size: 0.6rem; color: var(--accent-dim); flex-shrink: 0; }
+  a.ml { color: var(--info); text-decoration: none; }
+
+  /* ── ALERTS ── */
+  .alert { border-radius: 3px; padding: 10px 12px; font-size: 0.73rem; line-height: 1.5; margin-bottom: 12px; }
+  .alert-warn { background: var(--warn-bg); border-left: 3px solid var(--warn); color: var(--warn); }
+  .alert-info { background: var(--info-bg); border-left: 3px solid var(--info); color: var(--info); }
+  .alert-ok   { background: var(--ok-bg);   border-left: 3px solid var(--ok);   color: var(--ok); }
+  .alert strong { display: block; font-weight: 500; margin-bottom: 2px; letter-spacing: 0.03em; text-transform: uppercase; font-size: 0.62rem; }
+
+  /* ── TIMELINE ── */
+  .timeline { position: relative; padding-left: 20px; margin-bottom: 28px; }
+  .timeline::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 0; width: 1px; background: var(--timeline-line); }
+  .tl-section-label { font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 20px 0 8px -20px; padding-left: 20px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .tl-section-label:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+  .tl-item { position: relative; margin-bottom: 16px; }
+  .tl-item::before { content: ''; position: absolute; left: -16px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); border: 1px solid var(--border); }
+  .tl-item.key::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(200,241,53,0.12); }
+  .tl-time  { font-size: 0.65rem; color: var(--accent-dim); letter-spacing: 0.04em; margin-bottom: 2px; }
+  .tl-title { font-size: 0.85rem; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .tl-loc   { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+  .tl-note  { font-size: 0.68rem; color: var(--warn); margin-top: 3px; line-height: 1.4; }
+  .tl-note.blue  { color: var(--info); }
+  .tl-note.green { color: var(--ok); }
+
+  /* STATUS-CODED ITEMS */
+  .tl-item.confirmed, .tl-item.decision, .tl-item.optional, .tl-item.gap {
+    padding: 10px 12px; border-radius: 3px; margin-bottom: 14px;
+  }
+  .tl-item.confirmed { background: var(--ok-bg); border: 1px solid rgba(91,245,160,0.15); }
+  .tl-item.confirmed::before { background: var(--ok); border-color: var(--ok); }
+  .tl-item.confirmed .tl-status { color: var(--ok); }
+  .tl-item.confirmed .tl-note  { color: rgba(91,245,160,0.6); }
+  .tl-item.decision { background: var(--warn-bg); border: 1px solid rgba(245,166,35,0.15); }
+  .tl-item.decision::before { background: var(--warn); border-color: var(--warn); }
+  .tl-item.decision .tl-status { color: var(--warn); }
+  .tl-item.decision .tl-note  { color: rgba(245,166,35,0.7); }
+  .tl-item.optional { background: #141414; border: 1px solid rgba(136,136,136,0.12); }
+  .tl-item.optional::before { background: var(--muted); border-color: #3a3a3a; }
+  .tl-item.optional .tl-status { color: var(--muted); }
+  .tl-item.optional .tl-title  { color: var(--muted); }
+  .tl-item.optional .tl-time   { color: #444; }
+  .tl-item.optional .tl-note   { color: #444; }
+  .tl-item.gap { background: transparent; border: 1px dashed #222; }
+  .tl-item.gap::before { background: #222; border: 1px dashed #444; }
+  .tl-item.gap .tl-status { color: #3a3a3a; }
+  .tl-item.gap .tl-title  { color: #3a3a3a; font-style: italic; }
+  .tl-item.gap .tl-time   { color: #333; }
+  .tl-item.gap .tl-note   { color: #333; }
+  .tl-status { font-size: 0.56rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; margin-bottom: 3px; }
+
+  /* ── DETAIL CARDS ── */
+  .detail-card { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 14px; margin-bottom: 12px; }
+  .detail-card h3 { font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .detail-row { display: flex; gap: 10px; font-size: 0.73rem; margin-bottom: 6px; line-height: 1.4; }
+  .detail-row:last-child { margin-bottom: 0; }
+  .detail-row .k { color: var(--muted); min-width: 90px; flex-shrink: 0; }
+  .detail-row .v { color: var(--text); }
+  a.map-link { color: var(--info); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.15s; }
+  a.map-link:hover { border-bottom-color: var(--info); }
+
+  /* ── LOGISTICS FLAG ── */
+  .logistics-flag { font-size: 0.66rem; color: var(--warn); background: rgba(245,166,35,0.06); border: 1px solid rgba(245,166,35,0.15); border-radius: 3px; padding: 8px 10px; margin-top: 4px; margin-bottom: 4px; line-height: 1.5; }
+  .logistics-flag strong { display: block; font-size: 0.58rem; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+
+  /* ── ZONE BADGE ── */
+  .zone-badge { display: inline-block; font-size: 0.58rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 2px; margin-bottom: 18px; font-weight: 500; }
+  .zone-west     { background: rgba(200,241,53,0.1);  color: var(--accent-dim); }
+  .zone-downtown { background: rgba(91,196,245,0.1);  color: var(--info); }
+  .zone-travel   { background: rgba(136,136,136,0.1); color: var(--muted); }
+
+  /* ── CASSIE'S LIST ── */
+  .list-group-label { font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); padding: 14px 0 8px; border-top: 1px solid var(--border); margin-bottom: 2px; }
+  .list-group-label:first-of-type { border-top: none; padding-top: 0; }
+  .list-item { display: flex; flex-direction: column; gap: 3px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .list-item:last-child { border-bottom: none; }
+  .list-item-name { font-size: 0.85rem; font-weight: 500; color: var(--text); }
+  .list-item-meta { font-size: 0.68rem; color: var(--muted); line-height: 1.4; }
+  .list-item.done { opacity: 0.6; }
+  .list-item.done .list-item-name { color: #444; text-decoration: line-through; text-decoration-color: #555; }
+  .proximity-badge { display: inline-block; font-size: 0.58rem; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 2px; margin-top: 2px; font-weight: 500; }
+  .badge-walk    { background: rgba(91,245,160,0.1);  color: var(--ok); }
+  .badge-short   { background: rgba(91,196,245,0.1);  color: var(--info); }
+  .badge-drive   { background: rgba(245,166,35,0.1);  color: var(--warn); }
+  .badge-done    { background: rgba(91,245,160,0.12); color: var(--ok); }
+  .badge-partial { background: rgba(245,166,35,0.1);  color: var(--warn); }
+  .badge-tier1   { background: rgba(91,245,160,0.1);  color: var(--ok); }
+  .badge-tier2   { background: rgba(91,196,245,0.1);  color: var(--info); }
+  .badge-res     { background: rgba(200,241,53,0.08); color: var(--accent-dim); }
+  .badge-nores   { background: rgba(136,136,136,0.1); color: var(--muted); }
+  .badge-sched   { background: rgba(91,196,245,0.1);  color: var(--info); }
+
+  /* ── FOOD CARDS ── */
+  .food-card { background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 14px; margin-bottom: 14px; }
+  .food-card-name { font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700; margin-bottom: 6px; }
+  .food-card-name a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.15s; }
+  .food-card-name a:hover { border-bottom-color: var(--accent); }
+  .food-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .food-card-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+  .food-card-detail { display: flex; gap: 8px; font-size: 0.68rem; margin-bottom: 5px; line-height: 1.4; align-items: flex-start; }
+  .food-card-detail:last-child { margin-bottom: 0; }
+  .food-card-detail .k { color: var(--muted); min-width: 84px; flex-shrink: 0; }
+  .food-card-detail .v { color: var(--text); }
+
+  /* ── PAGE TITLES (special tabs) ── */
+  .page-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.03em; color: var(--text); line-height: 1.1; margin-bottom: 4px; }
+  .page-subtitle { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 20px; }
+
+  /* ── LOGISTICS SECTION LABELS ── */
+  .log-section { font-family: 'Syne', sans-serif; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .log-section:first-child { margin-top: 0; }
+
+  @media (max-width: 380px) { .section { padding: 14px 12px 0; } .tab { padding: 7px 9px 9px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>STL — JUN 3–8</h1>
+  <div class="sub">Sam &amp; Cassie · 1st Phorm Summer Smash 2026</div>
+  <div class="tabs">
+    <button class="tab done" onclick="showTab(0)"><span class="dn">Wed</span><span class="dd">3</span></button>
+    <button class="tab done" onclick="showTab(1)"><span class="dn">Thu</span><span class="dd">4</span></button>
+    <button class="tab today active" onclick="showTab(2)"><span class="dn">Fri</span><span class="dd">5</span></button>
+    <button class="tab" onclick="showTab(3)"><span class="dn">Sat</span><span class="dd">6</span></button>
+    <button class="tab" onclick="showTab(4)"><span class="dn">Sun</span><span class="dd">7</span></button>
+    <button class="tab" onclick="showTab(5)"><span class="dn">Mon</span><span class="dd">8</span></button>
+    <button class="tab" onclick="showTab(6)"><span class="dn">Cassie's</span><span class="dd">List</span></button>
+    <button class="tab" onclick="showTab(7)"><span class="dn">Food</span><span class="dd">Picks</span></button>
+    <button class="tab" onclick="showTab(8)"><span class="dn">Log-</span><span class="dd">istics</span></button>
+  </div>
+</header>
+
+<!-- ══════════════════════════════
+     DAY 0 — WED JUN 3 · COMPLETE
+     ══════════════════════════════ -->
+<div class="page" id="page-0">
+  <div class="day-header">
+    <div class="day-title">Wednesday, June 3</div>
+    <div class="day-sub">Arrival Day · Rangers at Cardinals · Arch Park Walk</div>
+    <div class="day-stats">
+      <div class="ds"><div class="ds-val">2.32</div><div class="ds-lbl">total mi</div></div>
+      <div class="ds"><div class="ds-val">2</div><div class="ds-lbl">activities</div></div>
+      <div class="ds"><div class="ds-val">43:18</div><div class="ds-lbl">active time</div></div>
+      <div class="ds"><div class="ds-val">4</div><div class="ds-lbl">key stops</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Day Overview</div>
+    <div class="map-wrap">
+      <div class="map-label"><span>Key Locations</span> · Jun 3</div>
+      <div id="map-3-overview" class="leaflet-map"></div>
+    </div>
+    <div class="loc-list">
+      <div class="loc-card">
+        <div class="loc-icon">🛒</div>
+        <div class="loc-info">
+          <div class="loc-name">Schnucks Downtown</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=315+N+9th+St+St+Louis+MO" target="_blank">315 N 9th St</a> · Grocery stop en route from airport</div>
+        </div>
+        <div class="loc-time">~3:00 PM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">🏠</div>
+        <div class="loc-info">
+          <div class="loc-name">Airbnb Check-In</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=618+N+2nd+St+St+Louis+MO" target="_blank">618 N. 2nd St, Unit 208</a> · Greeley Lofts · parking card retrieved ✓</div>
+        </div>
+        <div class="loc-time">~3:30 PM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">⚾</div>
+        <div class="loc-info">
+          <div class="loc-name">Rangers at Cardinals</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=700+Clark+Ave+St+Louis+MO" target="_blank">Busch Stadium, 700 Clark Ave</a> · Section 157, Row 5 · Seats 9–10</div>
+        </div>
+        <div class="loc-time">6:45 PM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">🌿</div>
+        <div class="loc-info">
+          <div class="loc-name">Gateway Arch National Park</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=Gateway+Arch+St+Louis+MO" target="_blank">Gateway Arch, Riverfront</a> · Walked to/from game · photos</div>
+        </div>
+        <div class="loc-time">Evening</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:20px;">
+    <div class="section-title">Activities — Downtown St. Louis</div>
+    <div class="map-wrap">
+      <div class="map-label"><span>2 Activities</span> · 5:10 PM &amp; 9:47 PM</div>
+      <div id="map-3-act" class="leaflet-map"></div>
+      <div class="stats-bar">
+        <div class="asg">
+          <div class="asg-time">5:10 PM</div>
+          <div class="asg-dist"><span class="cdot" style="background:#c8f135"></span>1.50 mi</div>
+          <div class="asg-meta">28:43 · 90 avg · 112 max bpm</div>
+        </div>
+        <div class="asg">
+          <div class="asg-time">9:47 PM</div>
+          <div class="asg-dist"><span class="cdot" style="background:#5bc4f5"></span>0.82 mi</div>
+          <div class="asg-meta">14:35 · 99 avg · 115 max bpm</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     DAY 1 — THU JUN 4 · COMPLETE
+     ══════════════════════════════ -->
+<div class="page" id="page-1">
+  <div class="day-header">
+    <div class="day-title">Thursday, June 4</div>
+    <div class="day-sub">Summer Smash Day 1 · 1st Phorm HQ · Big Chief · Rodeo</div>
+    <div class="day-stats">
+      <div class="ds"><div class="ds-val">8.73</div><div class="ds-lbl">total mi</div></div>
+      <div class="ds"><div class="ds-val">6</div><div class="ds-lbl">activities</div></div>
+      <div class="ds"><div class="ds-val">3:24</div><div class="ds-lbl">active time</div></div>
+      <div class="ds"><div class="ds-val">5</div><div class="ds-lbl">key stops</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Day Overview</div>
+    <div class="map-wrap">
+      <div class="map-label"><span>Key Locations</span> · Jun 4</div>
+      <div id="map-4-overview" class="leaflet-map"></div>
+    </div>
+    <div class="loc-list">
+      <div class="loc-card">
+        <div class="loc-icon">🌉</div>
+        <div class="loc-info">
+          <div class="loc-name">Eads Bridge Walk</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=Eads+Bridge+St+Louis+MO" target="_blank">Eads Bridge, Downtown Riverfront</a></div>
+        </div>
+        <div class="loc-time">7:30 AM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">💪</div>
+        <div class="loc-info">
+          <div class="loc-name">1st Phorm HQ</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=2091+Fenton+Logistics+Park+Fenton+MO" target="_blank">2091 Fenton Logistics Park, Fenton MO</a> · Registration, HQ tour, rucksack 5K</div>
+        </div>
+        <div class="loc-time">10 AM – 3 PM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">🏠</div>
+        <div class="loc-info">
+          <div class="loc-name">Airbnb — Back to base</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=618+N+2nd+St+St+Louis+MO" target="_blank">618 N. 2nd St, Unit 208</a></div>
+        </div>
+        <div class="loc-time">~3:30 PM</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">🍖</div>
+        <div class="loc-info">
+          <div class="loc-name">Big Chief Roadhouse</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=17352+Manchester+Rd+Wildwood+MO" target="_blank">17352 Manchester Rd, Wildwood MO</a> · Historic Route 66</div>
+        </div>
+        <div class="loc-time">Evening</div>
+      </div>
+      <div class="loc-card">
+        <div class="loc-icon">🤠</div>
+        <div class="loc-info">
+          <div class="loc-name">Rodeo — Bobby Ford Band</div>
+          <div class="loc-detail"><a class="ml" href="https://maps.google.com/?q=8004+Twin+River+Rd+Eureka+MO" target="_blank">Brookdale Farms, 8004 Twin River Rd, Eureka MO</a></div>
+        </div>
+        <div class="loc-time">6:30 PM</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:20px;">
+    <div class="section-title">Activities — Downtown St. Louis</div>
+    <div class="map-wrap">
+      <div class="map-label"><span>Eads Bridge Walk</span> · 7:30 AM</div>
+      <div id="map-4-downtown" class="leaflet-map"></div>
+      <div class="stats-bar">
+        <div class="asg">
+          <div class="asg-time">7:30 AM</div>
+          <div class="asg-dist"><span class="cdot" style="background:#c8f135"></span>2.35 mi</div>
+          <div class="asg-meta">39:10 · 93 avg · 118 max bpm</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:20px;">
+    <div class="section-title">Activities — Fenton / 1st Phorm HQ</div>
+    <div class="map-wrap">
+      <div class="map-label"><span>5 Activities</span> · 10:00 AM – 2:59 PM</div>
+      <div id="map-4-fenton" class="leaflet-map"></div>
+      <div class="stats-bar">
+        <div class="asg"><div class="asg-time">10:00 AM</div><div class="asg-dist"><span class="cdot" style="background:#5bc4f5"></span>1.02 mi</div><div class="asg-meta">1:06:22 · 79 avg bpm</div></div>
+        <div class="asg"><div class="asg-time">12:14 PM</div><div class="asg-dist"><span class="cdot" style="background:#f5a623"></span>0.89 mi</div><div class="asg-meta">15:23 · 101 avg bpm</div></div>
+        <div class="asg"><div class="asg-time">12:50 PM</div><div class="asg-dist"><span class="cdot" style="background:#5bf5a0"></span>0.83 mi</div><div class="asg-meta">17:32 · 94 avg bpm</div></div>
+        <div class="asg"><div class="asg-time">2:02 PM</div><div class="asg-dist"><span class="cdot" style="background:#c8f135"></span>2.85 mi</div><div class="asg-meta">54:12 · Rucksack · 93 avg bpm</div></div>
+        <div class="asg"><div class="asg-time">2:59 PM</div><div class="asg-dist"><span class="cdot" style="background:#f55b9e"></span>0.79 mi</div><div class="asg-meta">12:14 · 110 avg bpm</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     DAY 2 — FRI JUN 5 · TODAY
+     ══════════════════════════════ -->
+<div class="page active" id="page-2">
+  <div class="plan-header">
+    <div class="plan-title">Summer Smash Day 2</div>
+    <div class="plan-subtitle">Friday, June 5 · Pre-Party · Dustin Lynch</div>
+  </div>
+  <div class="section">
+    <div class="alert alert-warn">
+      <strong>Bag Restriction — Evening</strong>
+      A-B Brewery: no backpacks, no bags larger than 8"×10"×8". Leave bags at Airbnb before heading over.
+    </div>
+
+    <div class="timeline">
+      <div class="tl-section-label">Morning — En Route to HQ</div>
+      <div class="tl-item key">
+        <div class="tl-time">~9:30 AM</div>
+        <div class="tl-title">Coffee — Goshen Coffee Roasters</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=910+Geyer+Ave+St+Louis+MO+63104" target="_blank">910 Geyer Ave, Soulard — on route to Fenton</a></div>
+        <div class="tl-note blue">Local Edwardsville roaster · Soulard outpost · patio seating</div>
+      </div>
+
+      <div class="tl-section-label">Morning — 1st Phorm HQ</div>
+      <div class="tl-item key">
+        <div class="tl-time">10:30 AM</div>
+        <div class="tl-title">Meet Cassie's Advisor</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=2091+Fenton+Logistics+Park+Fenton+MO+63026" target="_blank">1st Phorm HQ, 2091 Fenton Logistics Park, Fenton MO</a></div>
+      </div>
+
+      <div class="tl-section-label">Afternoon — Downtown Walk</div>
+      <div class="tl-item">
+        <div class="tl-time">After HQ</div>
+        <div class="tl-title">Return to Airbnb</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=618+N+2nd+Street+St+Louis+MO+63102" target="_blank">618 N. 2nd St, Unit 208</a> · ~25 min drive from HQ</div>
+      </div>
+      <div class="tl-item key">
+        <div class="tl-time">~12:30 PM</div>
+        <div class="tl-title">Lunch — Salt + Smoke</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=501+Clark+Ave+St+Louis+MO+63102" target="_blank">501 Clark Ave, Ballpark Village — ~10 min walk from Airbnb</a></div>
+        <div class="tl-note blue">No reservations · walk-in · Texas BBQ · 200+ whiskeys</div>
+      </div>
+      <div class="tl-item key">
+        <div class="tl-time">After lunch</div>
+        <div class="tl-title">Walk to Union Station</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=201+S+18th+St+St+Louis+MO+63103" target="_blank">201 S 18th St — ~15–20 min walk west from Ballpark Village</a></div>
+        <div class="tl-note blue">Converted 1894 train station · aquarium · St. Louis Wheel · browse at your own pace</div>
+      </div>
+
+      <div class="tl-section-label">Evening — Anheuser-Busch Brewery</div>
+      <div class="tl-item">
+        <div class="tl-time">Before 5:00 PM</div>
+        <div class="tl-title">Back to Airbnb — drop bags, freshen up</div>
+        <div class="tl-note">Leave bags before heading to brewery · no backpacks allowed</div>
+      </div>
+      <div class="tl-item key">
+        <div class="tl-time">5:00 PM – 9:00 PM</div>
+        <div class="tl-title">Pre-Party</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=1200+Lynch+St+St+Louis+MO" target="_blank">Anheuser-Busch Brewery, 1200 Lynch St</a></div>
+        <div class="tl-note">Rideshare recommended · ~30 min from Airbnb</div>
+      </div>
+      <div class="tl-item key">
+        <div class="tl-time">7:30 PM – 9:00 PM</div>
+        <div class="tl-title">Dustin Lynch — Concert</div>
+        <div class="tl-loc">Within pre-party at A-B Brewery</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     DAY 3 — SAT JUN 6
+     ══════════════════════════════ -->
+<div class="page" id="page-3">
+  <div class="plan-header">
+    <div class="plan-title">Summer Smash Day 3</div>
+    <div class="plan-subtitle">Saturday, June 6 · Main Event</div>
+  </div>
+  <div class="section">
+    <span class="zone-badge zone-west">West — Town &amp; Country → Fenton</span>
+    <div class="timeline">
+      <div class="tl-section-label">Morning — Christian Brothers College</div>
+      <div class="tl-item optional">
+        <div class="tl-status">Optional</div>
+        <div class="tl-time">9:00 AM – 11:00 AM</div>
+        <div class="tl-title">30 For The Kids — Charity Workout</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=1850+De+La+Salle+Dr+St+Louis+MO" target="_blank">Christian Brothers College, 1850 De La Salle Dr</a></div>
+        <div class="tl-note">Gates at 8 AM. On the way west — no backtrack if attending Main Event.</div>
+      </div>
+
+      <div class="tl-section-label">Midday Gap — Stay West</div>
+      <div class="tl-item gap">
+        <div class="tl-status">Open</div>
+        <div class="tl-time">11:00 AM – 3:00 PM</div>
+        <div class="tl-title">4-hour gap before Main Event</div>
+        <div class="tl-note">Lunch in Fenton / Chesterfield area. Returning downtown and back wastes ~1 hr of driving.</div>
+      </div>
+
+      <div class="tl-section-label">Afternoon / Evening — 1st Phorm HQ</div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed — Critical</div>
+        <div class="tl-time">3:00 PM – 10:30 PM</div>
+        <div class="tl-title">Summer Smash — Main Event</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=2091+Fenton+Logistics+Park+Fenton+MO+63026" target="_blank">1st Phorm HQ, 2091 Fenton Logistics Park</a></div>
+        <div class="tl-note">Plan to stay for most of it.</div>
+      </div>
+    </div>
+    <div class="logistics-flag">
+      <strong>No parking at HQ — plan transportation</strong>
+      No shuttle on Saturday. Rideshare both ways recommended — especially with 10:30 PM end time. If attending 30 For The Kids, drive to Christian Brothers College (has parking), then rideshare to HQ after.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     DAY 4 — SUN JUN 7
+     ══════════════════════════════ -->
+<div class="page" id="page-4">
+  <div class="plan-header">
+    <div class="plan-title">Free Day</div>
+    <div class="plan-subtitle">Sunday, June 7 · St. Louis</div>
+  </div>
+  <div class="section">
+    <span class="zone-badge zone-downtown">Downtown</span>
+    <div class="timeline">
+      <div class="tl-section-label">Morning — Gateway Arch</div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed</div>
+        <div class="tl-time">9:00 AM</div>
+        <div class="tl-title">Arrive at Arch — security</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=Gateway+Arch+St+Louis+MO" target="_blank">Enter on 4th Street facing Old Courthouse — arch legs are exits only</a></div>
+        <div class="tl-note">Allow up to 30 min for airport-style security checkpoint</div>
+      </div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed</div>
+        <div class="tl-time">9:40 AM</div>
+        <div class="tl-title">North Tram — Ride to the Top</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=Gateway+Arch+National+Park+St+Louis+MO" target="_blank">Gateway Arch National Park</a></div>
+        <div class="tl-note">45–60 min · Done by ~10:40–11:00 AM · Order 1287540 · No refunds or exchanges</div>
+      </div>
+
+      <div class="tl-section-label">Late Morning</div>
+      <div class="tl-item key">
+        <div class="tl-time">~11:15 AM</div>
+        <div class="tl-title">Brunch — Rooster Downtown</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=1025+Washington+Ave+St+Louis+MO+63101" target="_blank">1025 Washington Ave — ~12 min walk from Arch</a></div>
+        <div class="tl-note blue">Sweet &amp; savory crepes, award-winning Bloody Marys · Walk-in only · Closes 2 PM · Possible Sunday wait</div>
+      </div>
+
+      <div class="tl-section-label">Afternoon</div>
+      <div class="tl-item gap">
+        <div class="tl-status">Open</div>
+        <div class="tl-time">Afternoon</div>
+        <div class="tl-title">Cassie's list — activities TBD</div>
+        <div class="tl-note">Salt + Smoke is walkable from Ballpark Village. See Cassie's List tab.</div>
+      </div>
+
+      <div class="tl-section-label">Evening</div>
+      <div class="tl-item decision">
+        <div class="tl-status">Decision Needed</div>
+        <div class="tl-time">Evening</div>
+        <div class="tl-title">Nice dinner — reservation candidate</div>
+        <div class="tl-note">5:30 AM departure next morning — don't go too late. See Food Picks tab.</div>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <h3>Gateway Arch — Tram Ticket</h3>
+      <div class="detail-row"><span class="k">Date / Time</span><span class="v">Sunday June 7 · North Tram · 9:40 AM</span></div>
+      <div class="detail-row"><span class="k">Order</span><span class="v">1287540 · 2 tickets · $38.00</span></div>
+      <div class="detail-row"><span class="k">Entrance</span><span class="v">4th Street facing Old Courthouse · arch legs are exits only</span></div>
+      <div class="detail-row"><span class="k">Security</span><span class="v">Airport-style — arrive by 9:00 AM</span></div>
+      <div class="detail-row"><span class="k">Ticket PDF</span><span class="v"><a class="map-link" href="https://1drv.ms/b/c/611fadee345d74b9/IQCiFaDpPKccTq6uFp40PdkUAR32Un5f0XTJ-6OhPhzjujY?e=oIxFrV" target="_blank">Open on OneDrive</a></span></div>
+      <div class="detail-row"><span class="k">Note</span><span class="v">No refunds, cancellations, or date exchanges</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     DAY 5 — MON JUN 8
+     ══════════════════════════════ -->
+<div class="page" id="page-5">
+  <div class="plan-header">
+    <div class="plan-title">Travel Home</div>
+    <div class="plan-subtitle">Monday, June 8 · Airbnb checkout 10:00 AM</div>
+  </div>
+  <div class="section">
+    <span class="zone-badge zone-travel">Travel Day</span>
+    <div class="timeline">
+      <div class="tl-section-label">Early Morning</div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed — Hard Deadline</div>
+        <div class="tl-time">5:30 AM</div>
+        <div class="tl-title">Depart Airbnb</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=618+N+2nd+Street+St+Louis+MO+63102" target="_blank">618 N. 2nd St, Unit 208</a></div>
+        <div class="tl-note">No flexibility. Car return at 6:00 AM, must be through security by 6:30 AM.</div>
+      </div>
+      <div class="tl-item key">
+        <div class="tl-time">Before 6:00 AM</div>
+        <div class="tl-title">Fill up fuel tank</div>
+        <div class="tl-note">Car was left FULL — must return FULL. Find gas station on route to Natural Bridge Rd.</div>
+      </div>
+
+      <div class="tl-section-label">Car Return &amp; Airport</div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed</div>
+        <div class="tl-time">6:00 AM</div>
+        <div class="tl-title">Enterprise car return</div>
+        <div class="tl-loc"><a class="map-link" href="https://maps.google.com/?q=9636+Natural+Bridge+Rd+Berkeley+MO+63134" target="_blank">9636 Natural Bridge Rd, Berkeley MO 63134</a></div>
+        <div class="tl-note">RA# 868740229 · Plate LRA003B2 · Return FULL</div>
+      </div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed — Hard Deadline</div>
+        <div class="tl-time">6:30 AM</div>
+        <div class="tl-title">Through STL security</div>
+        <div class="tl-note">Larger airport than EKO — don't underestimate. Enterprise is ~5 min from terminal.</div>
+      </div>
+
+      <div class="tl-section-label">Flights Home</div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed</div>
+        <div class="tl-time">8:00 AM</div>
+        <div class="tl-title">DL2363 — STL → SLC</div>
+        <div class="tl-note">Arrives SLC 10:12 AM · Confirmation JOIZAN</div>
+      </div>
+      <div class="tl-item confirmed">
+        <div class="tl-status">Confirmed</div>
+        <div class="tl-time">1:25 PM</div>
+        <div class="tl-title">DL4260 (SkyWest) — SLC → EKO</div>
+        <div class="tl-note">Arrives EKO 1:31 PM · Home</div>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <h3>Return Flights</h3>
+      <div class="detail-row"><span class="k">Confirmation</span><span class="v">JOIZAN</span></div>
+      <div class="detail-row"><span class="k">STL → SLC</span><span class="v">DL2363 · 8:00 AM → 10:12 AM</span></div>
+      <div class="detail-row"><span class="k">SLC → EKO</span><span class="v">DL4260 (SkyWest) · 1:25 PM → 1:31 PM</span></div>
+      <div class="detail-row"><span class="k">Fuel reminder</span><span class="v">Fill tank before returning car — left full, must return full</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     CASSIE'S LIST
+     ══════════════════════════════ -->
+<div class="page" id="page-6">
+  <div class="plan-header">
+    <div class="plan-title">Cassie's List</div>
+    <div class="plan-subtitle">14 items · Jun 7 is the primary window</div>
+  </div>
+  <div class="section">
+    <div class="alert alert-info">
+      <strong>Planning Note</strong>
+      Walkable items are steps from the Airbnb. Jun 7 (free day) is the primary window. Some items can fit evenings or before/after Summer Smash events.
+    </div>
+
+    <div class="list-group-label">Walkable from Airbnb — Laclede's Landing</div>
+
+    <div class="list-item">
+      <div class="list-item-name">Gateway Arch</div>
+      <div class="list-item-meta">Walked through the park Jun 3. North Tram booked Jun 7 at 9:40 AM — visitors center and ride to the top. Enter on 4th St facing Old Courthouse.</div>
+      <span class="proximity-badge badge-sched">Scheduled — Jun 7, 9:40 AM</span>
+    </div>
+    <div class="list-item done">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Eads+Bridge+St+Louis+MO" target="_blank">Eads Bridge</a></div>
+      <div class="list-item-meta">Historic 1874 rail/pedestrian bridge over the Mississippi. Walkable from Laclede's Landing.</div>
+      <span class="proximity-badge badge-done">✓ Done — Jun 4</span>
+    </div>
+    <div class="list-item done">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=601+Clark+Ave+St+Louis+MO+63102" target="_blank">Ballpark Village</a></div>
+      <div class="list-item-meta">Entertainment complex next to Busch Stadium. Visited Jun 3 for Cardinals game.</div>
+      <span class="proximity-badge badge-done">✓ Done — Jun 3</span>
+    </div>
+
+    <div class="list-group-label">Short Drive — 10–20 min</div>
+
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=750+N+16th+St+St+Louis+MO+63103" target="_blank">City Museum</a></div>
+      <div class="list-item-meta">Multi-story playground/art installation built from salvaged materials. Unusual. Plan 2–3 hours minimum.</div>
+      <span class="proximity-badge badge-short">~2 mi / 10 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=201+S+18th+St+St+Louis+MO+63103" target="_blank">St. Louis Union Station</a></div>
+      <div class="list-item-meta">Converted 1894 train station — now a hotel, aquarium, and entertainment complex. Houses the St. Louis Wheel.</div>
+      <span class="proximity-badge badge-short">~2.5 mi / 12 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=St+Louis+Wheel+Union+Station+MO" target="_blank">St. Louis Wheel</a></div>
+      <div class="list-item-meta">200-ft Ferris wheel on top of Union Station. Can combine with Union Station visit.</div>
+      <span class="proximity-badge badge-short">~2.5 mi / 12 min (at Union Station)</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=4431+Lindell+Blvd+St+Louis+MO+63108" target="_blank">Cathedral Basilica of St. Louis</a></div>
+      <div class="list-item-meta">One of the largest mosaic collections in the world. Byzantine-Romanesque architecture. Free to enter.</div>
+      <span class="proximity-badge badge-short">~4 mi / 15 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Graffiti+Wall+St+Louis+MO" target="_blank">Graffiti Wall</a></div>
+      <div class="list-item-meta">Large-scale public graffiti art wall. Photo stop — quick visit.</div>
+      <span class="proximity-badge badge-short">~3 mi / 12 min</span>
+    </div>
+
+    <div class="list-group-label">Moderate Drive — 20–35 min</div>
+
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Missouri+Botanical+Garden+4344+Shaw+Blvd+St+Louis+MO" target="_blank">Botanical Gardens</a></div>
+      <div class="list-item-meta">Missouri Botanical Garden — one of the oldest in the US. Plan 2+ hours. Admission required.</div>
+      <span class="proximity-badge badge-short">~6 mi / 18 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Chain+of+Rocks+Bridge+St+Louis+MO" target="_blank">Chain of Rocks Bridge</a></div>
+      <div class="list-item-meta">Decommissioned Route 66 bridge across the Mississippi — pedestrian/bike only. Unique 22-degree mid-span bend.</div>
+      <span class="proximity-badge badge-drive">~12 mi / 22 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=6605+Delmar+Blvd+St+Louis+MO+63130" target="_blank">Fitz Root Beer</a></div>
+      <div class="list-item-meta">Fitz's Bottleworks — classic STL root beer brewed on-site. Burgers, floats. Delmar Loop area.</div>
+      <span class="proximity-badge badge-drive">~14 mi / 25 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=12580+Rott+Rd+St+Louis+MO+63127" target="_blank">Laumeier Sculpture Park</a></div>
+      <div class="list-item-meta">105-acre outdoor sculpture park. Free admission. Good for a long walk.</div>
+      <span class="proximity-badge badge-drive">~17 mi / 28 min</span>
+    </div>
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Mississippi+River+Water+Trail+St+Louis+MO" target="_blank">Kayak the Mississippi</a></div>
+      <div class="list-item-meta">Outfitters operate in the St. Louis area. Half-day minimum. Check availability — needs advance booking.</div>
+      <span class="proximity-badge badge-drive">Varies by launch point</span>
+    </div>
+
+    <div class="list-group-label">Day Trip — 40–50 min each way</div>
+
+    <div class="list-item">
+      <div class="list-item-name"><a class="map-link" href="https://maps.google.com/?q=Sandy+Creek+Covered+Bridge+Goldman+MO" target="_blank">Sandy Creek Covered Bridge</a></div>
+      <div class="list-item-meta">Historic 1886 covered bridge south of St. Louis near Goldman, MO. Scenic, quick stop — but the drive is the commitment.</div>
+      <span class="proximity-badge badge-drive">~40 mi / 50 min south</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     FOOD PICKS
+     ══════════════════════════════ -->
+<div class="page" id="page-7">
+  <div class="plan-header">
+    <div class="plan-title">Food Picks</div>
+    <div class="plan-subtitle">Dinner options — remaining nights</div>
+  </div>
+  <div class="section">
+    <div class="list-group-label">Tier 1 — Elevated Casual · ~$30–50/person</div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.saltandsmokebbq.com" target="_blank">Salt + Smoke</a> — Ballpark Village</div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-walk">~10 min walk</span>
+        <span class="proximity-badge badge-nores">No reservations</span>
+      </div>
+      <div class="food-card-desc">Award-winning Texas-style BBQ in a two-story space overlooking Busch Stadium. Brisket smoked 16 hours over post oak, St. Louis-style ribs, and brisket toasted ravioli — the full STL experience in one spot. 200+ whiskeys.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=501+Clark+Ave+St+Louis+MO+63102" target="_blank">501 Clark Ave, Ballpark Village</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Daily 11 AM – 10 PM (Fri/Sat until 11 PM)</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Brisket, St. Louis ribs, brisket toasted ravioli</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.broadwayoysterbar.com" target="_blank">Broadway Oyster Bar</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-short">~15 min walk / 5 min drive</span>
+        <span class="proximity-badge badge-nores">No reservations — arrive early</span>
+      </div>
+      <div class="food-card-desc">STL institution for 35+ years. Widely regarded as the best New Orleans-style restaurant and live music venue in the Midwest. Cajun and Creole done right — Voodoo shrimp, char-grilled oysters, crawfish étouffée. Live music every night.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=736+S+Broadway+St+Louis+MO+63102" target="_blank">736 S Broadway</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Daily 11 AM – 1:30 AM</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Voodoo shrimp, char-grilled oysters, crawfish bisque</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.anthoninostaverna.com" target="_blank">Anthonino's Taverna</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-drive">~15 min drive</span>
+        <span class="proximity-badge badge-nores">Walk-in</span>
+      </div>
+      <div class="food-card-desc">Award-winning Greek-Italian taverna featured on Diners, Drive-Ins and Dives. Pilgrimage spot for toasted ravioli — housemade with ground beef, ricotta, and Pecorino Romano. Also known for stuffed gyros and STL-style pizza.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=2225+Macklind+Ave+St+Louis+MO+63110" target="_blank">2225 Macklind Ave</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Mon–Sat 11 AM – 10 PM · Closed Sunday</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Toasted ravioli, stuffed gyro, STL-style pizza</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.politesocietystl.com" target="_blank">Polite Society</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-drive">~15 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">New American seasonal menu in Lafayette Square. Yelp Top 100 nationally for 2026. Exposed brick, warm lighting, strong cocktail program. Menu rotates — osso bucco, shrimp &amp; grits, seafood cioppino, lamb meatballs.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=1923+Park+Ave+St+Louis+MO+63104" target="_blank">1923 Park Ave, Lafayette Square</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Daily 5–9 PM · Sat/Sun brunch 9 AM–2 PM</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://www.exploretock.com/polite-society-st-louis" target="_blank">Tock</a> or call (314) 325-2553</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Seasonal fish, shrimp &amp; grits, lamb meatballs</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://bengelina.com/bar-moro" target="_blank">Bar Moro</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Chef Ben Poremba's celebration of Iberian and Mediterranean food — tapas, regional Spanish classics, sherries, and gin cocktails. Intimate 1,000 sq ft space. Jamon, roasted rabbit, tuna belly, Basque cheesecake. ~$40–60/person without going overboard on wine.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=7610+Wydown+Blvd+Clayton+MO+63105" target="_blank">7610 Wydown Blvd, Clayton</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Daily 4–9:30 PM</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v">Call (314) 296-3000 · Walk-ins welcome 4–5:30 PM</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Jamon, bacon-wrapped dates, churros, Basque cheesecake</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://louiedemun.com" target="_blank">Louie</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier1">Elevated Casual</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Wine bar and seasonal small plates from the team behind Olive + Oak. James Beard Outstanding Hospitality semifinalist. Relaxed format — split a pizza and a bottle of wine, or do a fuller spread of small plates. No pretension.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=706+DeMun+Ave+Clayton+MO+63105" target="_blank">706 DeMun Ave, Clayton</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Thu–Sat dinner · check website for current hours</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://louiedemun.com" target="_blank">louiedemun.com</a> · (314) 300-8188</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Wine pairing, seasonal small plates, pizza</span></div>
+    </div>
+
+    <div class="list-group-label">Tier 2 — Proper Sit-Down · ~$60–100/person</div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.sidneystreetcafestl.com" target="_blank">Sidney Street Cafe</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier2">Proper Sit-Down</span>
+        <span class="proximity-badge badge-drive">~15 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Widely regarded as the best proper dinner in STL. Century-old storefront in Benton Park. Chef Kevin Nashan blends Spanish heritage, a Santa Fe upbringing, classical French training, and Midwest ingredients into a menu that's genuinely distinctive.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=2000+Sidney+St+St+Louis+MO+63104" target="_blank">2000 Sidney St, Benton Park</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Tue–Thu 5–8:30 PM · Fri–Sat 5–9:30 PM · Closed Sun/Mon</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://resy.com/cities/st-louis-mo/venues/sidney-street-cafe" target="_blank">Resy</a> or call (314) 771-5777</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Duck, steak tartare, crème brûlée flight</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://trattoriamarcella.com" target="_blank">Trattoria Marcella</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier2">Proper Sit-Down</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Family-owned STL institution since 1995. Chef Steve Komorek holds a Masters of Italian Cooking from Slow Food in Italy. Wine Spectator recognized. Regional Italian — pastas from the south, risottos from the north — with restrained New American touches.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=3600+Watson+Rd+St+Louis+MO+63109" target="_blank">3600 Watson Rd</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Tue–Thu 5–8:30 PM · Fri–Sat 5–9:30 PM · Closed Sun/Mon</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://trattoriamarcella.com/reservations/" target="_blank">trattoriamarcella.com/reservations</a></span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Lobster risotto, bolognese, toasted ravioli</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.takeroothospitality.com/vicia" target="_blank">Vicia</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier2">Proper Sit-Down</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">2026 James Beard Outstanding Restaurant finalist. Named #1 restaurant in St. Louis by the Post-Dispatch. Modern Midwest cuisine — vegetable-forward but not exclusively. Menu driven by local farmers. "Let Us Cook For You" family-style menu is the recommended way in.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=4260+Forest+Park+Ave+St+Louis+MO+63108" target="_blank">4260 Forest Park Ave</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Tue–Sat 5–9 PM · Happy hour Tue–Fri 5–6 PM</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://www.opentable.com/r/vicia-saint-louis" target="_blank">OpenTable</a></span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Let Us Cook For You menu · seasonal crudité · whatever fish is running</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://sado-stl.com" target="_blank">Sado</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier2">Proper Sit-Down</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Japanese sushi bar on The Hill by Nick Bognar, named 2020 Food &amp; Wine Best New Chef. Dry-aged nigiri, maki, robata grill, creative fusion. Flexible pricing — à la carte ~$60–80/person, or full omakase at $125–150.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=5201+Shaw+Ave+St+Louis+MO+63110" target="_blank">5201 Shaw Ave, The Hill</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Tue–Sun from 4 PM · last reservations 9:30 PM</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://resy.com" target="_blank">Resy</a> · Walk-ins at bar area</span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Dry-aged nigiri, miso black cod, Wagyu robata, yuzu cocktails</span></div>
+    </div>
+
+    <div class="food-card">
+      <div class="food-card-name"><a href="https://www.thecrossingstl.com" target="_blank">The Crossing</a></div>
+      <div class="food-badges">
+        <span class="proximity-badge badge-tier2">Proper Sit-Down</span>
+        <span class="proximity-badge badge-drive">~20 min drive</span>
+        <span class="proximity-badge badge-res">Reservations recommended</span>
+      </div>
+      <div class="food-card-desc">Refined four- and five-course prix fixe menus in Clayton. Seasonal flavors, locally sourced ingredients. Intimate atmosphere. Sits at the upper end of Tier 2 — closer to $90–110/person with wine. Consistent favorite for special occasions among STL locals.</div>
+      <div class="food-card-detail"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=7823+Forsyth+Blvd+Clayton+MO+63105" target="_blank">7823 Forsyth Blvd, Clayton</a></span></div>
+      <div class="food-card-detail"><span class="k">Hours</span><span class="v">Tue–Sat dinner · check website for current hours</span></div>
+      <div class="food-card-detail"><span class="k">Reserve</span><span class="v"><a class="map-link" href="https://www.thecrossingstl.com" target="_blank">thecrossingstl.com</a></span></div>
+      <div class="food-card-detail"><span class="k">Must order</span><span class="v">Chef's prix fixe · seasonal fish · wine pairing</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     LOGISTICS
+     ══════════════════════════════ -->
+<div class="page" id="page-8">
+  <div class="plan-header">
+    <div class="plan-title">Logistics</div>
+    <div class="plan-subtitle">Flights · Rental Car · Airbnb</div>
+  </div>
+  <div class="section">
+    <div class="log-section">Flights — Delta · JOIZAN</div>
+    <div class="detail-card">
+      <h3>Outbound — Wednesday, June 3</h3>
+      <div class="detail-row"><span class="k">Confirmation</span><span class="v">JOIZAN · Ticket 0062427006745</span></div>
+      <div class="detail-row"><span class="k">EKO → SLC</span><span class="v">DL4311 (SkyWest) · 6:30 AM → 8:34 AM</span></div>
+      <div class="detail-row"><span class="k">SLC → STL</span><span class="v">DL2455 · 9:40 AM → 1:32 PM</span></div>
+      <div class="detail-row"><span class="k">Cost</span><span class="v">$595.80 · carry-on free · first bag $45</span></div>
+    </div>
+    <div class="detail-card">
+      <h3>Return — Monday, June 8</h3>
+      <div class="detail-row"><span class="k">Confirmation</span><span class="v">JOIZAN</span></div>
+      <div class="detail-row"><span class="k">STL → SLC</span><span class="v">DL2363 · 8:00 AM → 10:12 AM</span></div>
+      <div class="detail-row"><span class="k">SLC → EKO</span><span class="v">DL4260 (SkyWest) · 1:25 PM → 1:31 PM</span></div>
+      <div class="detail-row"><span class="k">Depart Airbnb</span><span class="v">5:30 AM hard deadline — security by 6:30 AM</span></div>
+    </div>
+
+    <div class="log-section">Rental Car — Enterprise</div>
+    <div class="detail-card">
+      <h3>Enterprise · Confirmation 2109442410</h3>
+      <div class="detail-row"><span class="k">RA#</span><span class="v">868740229</span></div>
+      <div class="detail-row"><span class="k">Vehicle</span><span class="v">Mitsubishi Eclipse Cross · Midsize SUV AWD · White · Plate LRA003B2</span></div>
+      <div class="detail-row"><span class="k">Pick-up</span><span class="v">Jun 3, 1:46 PM · <a class="map-link" href="https://maps.google.com/?q=9636+Natural+Bridge+Rd+Berkeley+MO+63134" target="_blank">9636 Natural Bridge Rd, Berkeley MO 63134</a></span></div>
+      <div class="detail-row"><span class="k">Return</span><span class="v">Jun 8, 6:00 AM · same address</span></div>
+      <div class="detail-row"><span class="k">Fuel</span><span class="v">Left FULL — must return FULL or refueling charge applies</span></div>
+      <div class="detail-row"><span class="k">Total charged</span><span class="v">$415.31 · Visa ****4798</span></div>
+      <div class="detail-row"><span class="k">Phone</span><span class="v">(844) 996-0647</span></div>
+    </div>
+
+    <div class="log-section">Airbnb — Brick &amp; Bed Loft</div>
+    <div class="detail-card">
+      <h3>Greeley Lofts · Confirmation HM9NM5DPJQ</h3>
+      <div class="detail-row"><span class="k">Address</span><span class="v"><a class="map-link" href="https://maps.google.com/?q=618+N+2nd+Street+St+Louis+MO+63102" target="_blank">618 N. 2nd Street, St. Louis MO 63102 · Unit 208</a></span></div>
+      <div class="detail-row"><span class="k">Host</span><span class="v">Rachel Roman</span></div>
+      <div class="detail-row"><span class="k">Check-in</span><span class="v">Jun 3 · self check-in</span></div>
+      <div class="detail-row"><span class="k">Checkout</span><span class="v">Mon Jun 8 · 10:00 AM</span></div>
+      <div class="detail-row"><span class="k">Door codes</span><span class="v"><a class="map-link" href="https://BrickandBed.com/greeleyloftswelcomeguide" target="_blank">BrickandBed.com/greeleyloftswelcomeguide</a></span></div>
+      <div class="detail-row"><span class="k">WiFi</span><span class="v">Greeley5 · Password: Landing6185</span></div>
+      <div class="detail-row"><span class="k">Parking</span><span class="v">⚠ Enter unit first — retrieve access card &amp; garage opener BEFORE pulling into garage</span></div>
+      <div class="detail-row"><span class="k">Paid</span><span class="v">$1,211.96 — non-refundable</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── TAB CONTROL ──
+const STORAGE_KEY = 'stl_trip_tab';
+const TAB_COUNT = 9;
+
+function showTab(i) {
+  document.querySelectorAll('.page').forEach((p, j) => p.classList.toggle('active', i === j));
+  document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('active', i === j));
+  localStorage.setItem(STORAGE_KEY, i);
+  window.scrollTo(0, 0);
+  if (i <= 1) {
+    setTimeout(() => {
+      initMaps();
+      Object.values(maps).forEach(m => m.invalidateSize());
+    }, 150);
+  }
+}
+
+// Restore saved tab or default to Jun 5 (index 2)
+const saved = parseInt(localStorage.getItem(STORAGE_KEY));
+const startTab = (!isNaN(saved) && saved >= 0 && saved < TAB_COUNT) ? saved : 2;
+showTab(startTab);
+
+// ── ROUTE DATA — Jun 3 ──
+const J3A = [[38.62952979281545,-90.18403683789074],[38.62937782891095,-90.18410682678223],[38.62926593050361,-90.1838784199208],[38.62918973900378,-90.1834378670901],[38.629131400957704,-90.18299505114555],[38.628905676305294,-90.1828300114721],[38.62863443791866,-90.1828009262681],[38.628427321091294,-90.18257704563439],[38.62837325781584,-90.18260110169649],[38.628144431859255,-90.18282322213054],[38.62790412269533,-90.18318976275623],[38.627729611471295,-90.18346435390413],[38.627543868497014,-90.18359360285103],[38.62741135060787,-90.18369653262198],[38.62717196345329,-90.183818154037],[38.62694028764963,-90.18402703106403],[38.626669216901064,-90.18398839049041],[38.626529071480036,-90.18403004854918],[38.62623511813581,-90.18409157171845],[38.625880647450686,-90.1841688528657],[38.62558334134519,-90.18428033217788],[38.62533473409712,-90.18454109318554],[38.62504840828478,-90.18429064191878],[38.62464498728514,-90.18434545956552],[38.62436654046178,-90.18445677123964],[38.624083902686834,-90.18464955501258],[38.62385214306414,-90.18486882559955],[38.62359808757901,-90.18502213060856],[38.62338158302009,-90.18511064350605],[38.6231204867363,-90.18531809560955],[38.62277406267822,-90.18551188521087],[38.62253149040043,-90.18566175363958],[38.62229227088392,-90.18579318188131],[38.62206403166056,-90.18591849133372],[38.62166195176542,-90.18615913577378],[38.62138417549431,-90.18642953597009],[38.62105384469032,-90.18689255230129],[38.62081395462155,-90.18752228468657],[38.620731979608536,-90.18786493688822],[38.62048789858818,-90.18821513280272],[38.62051907926798,-90.18842107616365],[38.620821917429566,-90.18845871090889],[38.62108837813139,-90.18836776725948],[38.62144511193037,-90.1882005482912],[38.621756583452225,-90.18801731988788],[38.62207157537341,-90.18786602653563],[38.62260013818741,-90.18782461993396],[38.62316784448922,-90.18771389499307],[38.62351653166115,-90.1876122225076],[38.623870834708214,-90.18754944205284],[38.62403872422874,-90.18768497742712],[38.6240962240845,-90.18810759298503],[38.62415657378733,-90.18840892240405],[38.62425900064409,-90.18870907835662],[38.624339466914535,-90.18897470086813],[38.62411759793758,-90.18908735364676],[38.62421742640436,-90.18938164226711],[38.62442756071687,-90.18957174383104],[38.624663511291146,-90.1898554712534],[38.62444960512221,-90.19038319587708],[38.62405188381672,-90.19068779423833],[38.62382691353560,-90.19075183197856],[38.6236123368144,-90.19083053804934],[38.623361801728606,-90.19091092050076],[38.62314320169389,-90.19104100763798],[38.62310246564448,-90.19135876558721],[38.623319724574685,-90.1917268987745],[38.62344888970256,-90.19198061898351],[38.62332324497402,-90.19208279438317]];
+
+const J3B = [[38.62567068077624,-90.19157552160323],[38.62562282010913,-90.19140092656016],[38.62554310820997,-90.19112759269774],[38.62543707713485,-90.1908309571445],[38.625375889241695,-90.1905751414597],[38.62529408186674,-90.1902318187058],[38.62520959228277,-90.18964148126543],[38.62513029947877,-90.18929170444608],[38.62506936304271,-90.18911090679467],[38.62525233998895,-90.18892918713391],[38.62522459588945,-90.18862383440137],[38.62518226727843,-90.18846265040338],[38.62510506995022,-90.18817288801074],[38.62507179379463,-90.18745380453765],[38.625317299738526,-90.187145518139],[38.62546071410179,-90.18670488148928],[38.62534588202834,-90.18629601225257],[38.62525091506541,-90.18586367368698],[38.62533641047776,-90.18537576310337],[38.62560790032148,-90.18496530130506],[38.62597662024200,-90.18471359275281],[38.62629177980125,-90.1845073979348],[38.62669561989605,-90.1842637360096],[38.62705830484629,-90.18402711488307],[38.62735318019986,-90.18376048654318],[38.62763623706996,-90.18355831503868],[38.62791518680751,-90.18323929980397],[38.62813403829932,-90.18299245275557],[38.62851398997009,-90.18277494236827],[38.628819761797786,-90.18282070755959],[38.629130562767386,-90.18301977775991],[38.6292143817991,-90.18338397145271],[38.6293317284435,-90.18337843939662],[38.62962048500776,-90.18345035612583],[38.62984721548855,-90.18343023955822],[38.62994025461376,-90.18387582153082],[38.629759373143315,-90.18404488451779]];
+
+// ── ROUTE DATA — Jun 4 Eads Bridge ──
+const EADS = [[38.629516465589404,-90.18380868248641],[38.6293147969991,-90.18402803689241],[38.62921035848558,-90.18366836942732],[38.62915989942849,-90.1834206841886],[38.62928118556738,-90.18341825343668],[38.629359724000096,-90.18366719596088],[38.62935746088624,-90.18377037718892],[38.629960119724274,-90.18460823222995],[38.6300381552428,-90.18470479175448],[38.62997218966484,-90.18482976593077],[38.62986867316067,-90.18467009067535],[38.62979239784181,-90.18473806791008],[38.62914104014635,-90.18416985869408],[38.62944295629859,-90.18475416116416],[38.629338098689914,-90.18492800183594],[38.62933600321412,-90.1851337775588],[38.62937497906387,-90.18537417054176],[38.629295183345675,-90.18551020883024],[38.629375817254186,-90.18561305478215],[38.62954571843147,-90.18567801453173],[38.6295235902071,-90.1854429859668],[38.62949274480343,-90.18508424051106],[38.62944044172764,-90.18459188751876],[38.6293800920248,-90.18393843434751],[38.629329884424806,-90.1834259647876],[38.62926165573299,-90.1827731821686],[38.62921580672264,-90.18234922550619],[38.62914338707924,-90.18166551366448],[38.62909502349794,-90.18120953813195],[38.62902947701514,-90.1806131657213],[38.62897725775838,-90.18007035367191],[38.6288845539093,-90.17924507148564],[38.62879511900246,-90.17844216898084],[38.62876729108393,-90.17801661975682],[38.62867089919746,-90.1771938521415],[38.62857953645289,-90.17637225799263],[38.62847124226391,-90.17546055838466],[38.628367222845554,-90.17491648904979],[38.62823956646025,-90.17391175031662],[38.62809095531702,-90.17272260971367],[38.627976374700665,-90.17177704721689],[38.62794678658247,-90.17122937366366],[38.6280126683414,-90.17058941535652],[38.628076035529375,-90.1699408236891],[38.62802708521485,-90.17023066990077],[38.627956341952085,-90.17081698402762],[38.6279574315995,-90.17159038223326],[38.62799456343055,-90.1718920469284],[38.628053907305,-90.17240275628865],[38.62814778462052,-90.17320951446891],[38.62826345488429,-90.17404812388122],[38.62837007269263,-90.174969881773],[38.6284944601357,-90.17568016424775],[38.62862655892968,-90.17665724270046],[38.62870677374303,-90.17742896452546],[38.62878640182316,-90.1782731898129],[38.62886292859912,-90.17886310815811],[38.62893140874803,-90.1795079279691],[38.628986310213804,-90.18008041195571],[38.6290505155921,-90.18068986013532],[38.62912184558809,-90.18129436299205],[38.62918077036738,-90.18198302015662],[38.62928571179509,-90.18303855322301],[38.62936433404684,-90.1837867219001],[38.629413954913616,-90.1842999458313],[38.629472544416785,-90.1848385669291],[38.629530128091574,-90.18540577031672],[38.62952224910259,-90.1856797747314],[38.629305409267545,-90.18554440699518],[38.62937732599676,-90.18496454693377],[38.629370369017124,-90.18479263409972],[38.629286801442504,-90.18405385315418],[38.62933985888958,-90.18341129645705],[38.62971302121878,-90.18345806747675],[38.63010831177235,-90.183390006423]];
+
+// ── ROUTE DATA — Jun 4 Fenton ──
+const F1 = [[38.54375501163304,-90.46339192427695],[38.54404619894922,-90.46310274861753],[38.544147703796625,-90.46221527270973],[38.544108644127846,-90.4611894953996],[38.54408190585673,-90.45989482663572],[38.54456478729844,-90.45907775871456],[38.545396691188216,-90.45879797078669],[38.54575459845364,-90.45837971381843],[38.54631702415645,-90.4568444006145],[38.54683100245893,-90.4557201359421],[38.54784437455237,-90.45614660717547],[38.54856052435935,-90.45654030516744],[38.548775520175695,-90.45668086968362],[38.54888280853629,-90.45673141255975],[38.549097133800390,-90.45689569786191],[38.54905363172293,-90.45716593042016],[38.54903703555465,-90.45729693956673],[38.54892128147185,-90.4573798365891],[38.54887979105115,-90.45742744579911],[38.54882329702377,-90.45749072916806],[38.54874115437269,-90.45742342248559],[38.54864937253100,-90.45740598812700],[38.548645516857505,-90.45748603530228],[38.54880670085549,-90.45767839998007],[38.548889849334955,-90.45801870524883]];
+const F2 = [[38.54886361397803,-90.45751361176372],[38.54902940802276,-90.4572310578078],[38.54924658313394,-90.45694179832935],[38.54906930588186,-90.4568444006145],[38.54856253601611,-90.45651725493371],[38.54795912280679,-90.45618549920619],[38.54726401157677,-90.45579741708934],[38.54696335271001,-90.45579641126096],[38.54666629806161,-90.4566356074065],[38.54617771692574,-90.45721027068794],[38.54598558516614,-90.45771251432598],[38.545604813843966,-90.45889805071056],[38.545332460095900,-90.45928118750453],[38.545527197420600,-90.45913366600871],[38.54621644131839,-90.45712100341916],[38.54689981788397,-90.45598399825394],[38.54761437512934,-90.4559949785471],[38.54806657880545,-90.45681858435273],[38.54892865754664,-90.45733876526356],[38.54888565838337,-90.45781242661178]];
+const F3 = [[38.54367102496326,-90.46341212466359],[38.54395978152752,-90.46302479691803],[38.544157426804304,-90.46281122602522],[38.54410135187209,-90.4611580632627],[38.54409984312952,-90.45982609502971],[38.54443704709411,-90.45909619890153],[38.54502478614450,-90.45911556109786],[38.54567052796483,-90.45868179760873],[38.54609725065529,-90.45749181881547],[38.54669177904725,-90.45654173009098],[38.54713736101985,-90.45572432689369],[38.54787505231798,-90.45624903403223],[38.54849321767688,-90.4574231710285],[38.54892513714731,-90.4574282001704],[38.54888289235532,-90.45780605636537]];
+const F4 = [[38.54887627065182,-90.45743440277874],[38.54911557398737,-90.45686066150665],[38.54824704118073,-90.45631206594408],[38.54733584448695,-90.45579054392874],[38.546682642772794,-90.45654114335775],[38.54619422927499,-90.45796128921211],[38.54566264897585,-90.4594795871526],[38.545106844976544,-90.46105940826237],[38.54487977921963,-90.4623240698129],[38.54486854746938,-90.46395854093134],[38.54453167878091,-90.46558362431824],[38.54389691725373,-90.46632919460535],[38.54379432275891,-90.46776216477156],[38.54361989535391,-90.47020775265992],[38.54334069415927,-90.47119849361479],[38.54387436993420,-90.47297143377364],[38.54403404518962,-90.47338776290417],[38.544239066541195,-90.47392554581165],[38.54375551454723,-90.46933058649302],[38.54381812736392,-90.46834034845233],[38.54379951953888,-90.46664888039231],[38.544375859200954,-90.46579317189753],[38.5448810365051,-90.46452314592898],[38.54488095268607,-90.46260645613074],[38.54504523798823,-90.46095287427306],[38.54525595903397,-90.45941839925945],[38.54439170099795,-90.45567093417048],[38.54505035094917,-90.45498060062528],[38.545995159074664,-90.45505989342928],[38.54823220521212,-90.456338301301],[38.54907819069922,-90.45711790211499],[38.548947935923934,-90.45729224570096]];
+const F5 = [[38.54906419292092,-90.45709988102317],[38.54899420402944,-90.45679084025323],[38.54850411415100,-90.45649722218513],[38.54797253385186,-90.45620662160218],[38.54745252057910,-90.45589489862323],[38.54685832746327,-90.45606999658048],[38.54644677601755,-90.45711169950664],[38.54608585126698,-90.45752165839076],[38.54564378969371,-90.45878916978836],[38.54527909308672,-90.45926702208817],[38.54479135014117,-90.45905688777566],[38.54435884393752,-90.45925159938633],[38.54407042264938,-90.45981276780367],[38.54411358945072,-90.46110182069242],[38.54414921253920,-90.46205542981625],[38.54415331967175,-90.4628812149167],[38.54398651975964,-90.46318857930600],[38.54411870241165,-90.46396189369261],[38.54421920143068,-90.46412819065154],[38.54423479177058,-90.46409416012466]];
+
+// ── MAP INIT ──
+const maps = {};
+let mapsInited = false;
+
+function mkTiles(m) {
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd', maxZoom: 19
+  }).addTo(m);
+}
+
+function mrkr(lat, lon, color, label, m) {
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="background:${color};width:11px;height:11px;border-radius:50%;border:2px solid #0f0f0f;box-shadow:0 0 0 3px ${color}44"></div>`,
+    iconSize: [11, 11], iconAnchor: [5.5, 5.5]
+  });
+  L.marker([lat, lon], { icon }).addTo(m).bindPopup(`<b>${label}</b>`);
+}
+
+function seMrkr(coords, color, startLabel, endLabel, m) {
+  L.circleMarker(coords[0], { radius: 6, fillColor: '#5bf5a0', color: '#0f0f0f', weight: 2, fillOpacity: 1 }).addTo(m).bindPopup(`<b>${startLabel}</b>`);
+  L.circleMarker(coords[coords.length - 1], { radius: 6, fillColor: '#f5a623', color: '#0f0f0f', weight: 2, fillOpacity: 1 }).addTo(m).bindPopup(`<b>${endLabel}</b>`);
+}
+
+function initMaps() {
+  if (mapsInited) return;
+  mapsInited = true;
+
+  // JUN 3 — Overview
+  const m3o = L.map('map-3-overview', { zoomControl: true });
+  mkTiles(m3o);
+  mrkr(38.629, -90.194, '#f5a623', '🛒 Schnucks Downtown', m3o);
+  mrkr(38.6334, -90.1851, '#5bc4f5', '🏠 Airbnb', m3o);
+  mrkr(38.6227, -90.1885, '#f55b9e', '⚾ Busch Stadium', m3o);
+  mrkr(38.6246, -90.1848, '#5bf5a0', '🌿 Gateway Arch Park', m3o);
+  m3o.fitBounds([[38.618, -90.198], [38.638, -90.178]], { padding: [20, 20] });
+  maps['m3o'] = m3o;
+
+  // JUN 3 — Activities
+  const m3a = L.map('map-3-act', { zoomControl: true });
+  mkTiles(m3a);
+  const l3a = L.polyline(J3A, { color: '#c8f135', weight: 4, opacity: 0.9 }).addTo(m3a);
+  const l3b = L.polyline(J3B, { color: '#5bc4f5', weight: 4, opacity: 0.9 }).addTo(m3a);
+  l3a.bindPopup('<b>5:10 PM walk · 1.50 mi</b>');
+  l3b.bindPopup('<b>9:47 PM walk · 0.82 mi</b>');
+  seMrkr(J3A, '#c8f135', 'Start 5:10 PM', 'End 5:39 PM', m3a);
+  seMrkr(J3B, '#5bc4f5', 'Start 9:47 PM', 'End 10:01 PM', m3a);
+  m3a.fitBounds(L.latLngBounds([...J3A, ...J3B]), { padding: [20, 20] });
+  maps['m3a'] = m3a;
+
+  // JUN 4 — Overview
+  const m4o = L.map('map-4-overview', { zoomControl: true });
+  mkTiles(m4o);
+  mrkr(38.6334, -90.1851, '#5bc4f5', '🏠 Airbnb', m4o);
+  mrkr(38.629, -90.18, '#c8f135', '🌉 Eads Bridge Walk', m4o);
+  mrkr(38.508, -90.462, '#c8f135', '💪 1st Phorm HQ', m4o);
+  mrkr(38.581, -90.660, '#f5a623', '🍖 Big Chief Roadhouse', m4o);
+  mrkr(38.507, -90.720, '#f5a623', '🤠 Brookdale Farms / Rodeo', m4o);
+  m4o.fitBounds([[38.50, -90.74], [38.64, -90.17]], { padding: [20, 20] });
+  maps['m4o'] = m4o;
+
+  // JUN 4 — Downtown (Eads Bridge)
+  const m4d = L.map('map-4-downtown', { zoomControl: true });
+  mkTiles(m4d);
+  const eadsLine = L.polyline(EADS, { color: '#c8f135', weight: 4, opacity: 0.9 }).addTo(m4d);
+  eadsLine.bindPopup('<b>Eads Bridge Walk · 2.35 mi</b>');
+  seMrkr(EADS, '#c8f135', 'Start 7:30 AM', 'End 8:09 AM', m4d);
+  m4d.fitBounds(eadsLine.getBounds(), { padding: [30, 30] });
+  maps['m4d'] = m4d;
+
+  // JUN 4 — Fenton
+  const m4f = L.map('map-4-fenton', { zoomControl: true });
+  mkTiles(m4f);
+  const fRoutes = [
+    { c: F1, col: '#5bc4f5', t: '10:00 AM · 1.02 mi' },
+    { c: F2, col: '#f5a623', t: '12:14 PM · 0.89 mi' },
+    { c: F3, col: '#5bf5a0', t: '12:50 PM · 0.83 mi' },
+    { c: F4, col: '#c8f135', t: '2:02 PM · Rucksack 5K · 2.85 mi' },
+    { c: F5, col: '#f55b9e', t: '2:59 PM · 0.79 mi' },
+  ];
+  const allPts = [];
+  fRoutes.forEach(r => {
+    L.polyline(r.c, { color: r.col, weight: 3.5, opacity: 0.85 }).addTo(m4f).bindPopup(`<b>${r.t}</b>`);
+    L.circleMarker(r.c[0], { radius: 5, fillColor: r.col, color: '#0f0f0f', weight: 2, fillOpacity: 1 }).addTo(m4f);
+    r.c.forEach(p => allPts.push(p));
+  });
+  m4f.fitBounds(L.latLngBounds(allPts), { padding: [20, 20] });
+  maps['m4f'] = m4f;
+
+  // Invalidate map sizes after tile load settles
+  setTimeout(() => {
+    Object.values(maps).forEach(m => m.invalidateSize());
+  }, 400);
+}
+
+// Init maps if starting on a day with maps
+if (startTab <= 1) setTimeout(() => initMaps(), 150);
+</script>
+</body>
+</html>
